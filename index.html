@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DRIPCASE</title>
+<meta name="claude:search" content="DRIPCASE is a mobile-style shop for phone cases, laptop skins and stickers. Shoppers browse designs, customize their own with a photo or text, and send the cart as a WhatsApp order.">
+<style>
+:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--a:#7c3aed;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#020617;--card:#0f172a;--ink:#f1f5f9;--mute:#94a3b8;--line:#1e293b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#020617;--card:#0f172a;--ink:#f1f5f9;--mute:#94a3b8;--line:#1e293b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px 16px 90px}
+h1{font-size:22px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.art{height:130px;border-radius:10px;margin-bottom:8px}
+button,input,select,.btn{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+.go,.btn{background:var(--a);color:#fff;border:0;font-weight:700;width:100%;display:block;text-align:center;text-decoration:none;margin-top:8px}
+input,select{width:100%;margin-bottom:10px}
+#mock{width:170px;height:340px;margin:0 auto 14px;border:5px solid #475569;border-radius:32px;background:#0f172a center/cover;color:#fff;display:flex;align-items:flex-end;justify-content:center;padding:24px 8px;font-weight:800;text-align:center;overflow-wrap:anywhere;text-shadow:0 1px 4px #000}
+#mock.laptop{width:100%;max-width:300px;height:200px;border-radius:14px}
+#mock.sticker{width:200px;height:200px;border-radius:50%}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;padding:16px}nav .on{color:var(--a);font-weight:800}
+[hidden]{display:none!important}small{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<section id="shop"><h1>DRIPCASE designs</h1><div class="grid" id="list"></div></section>
+
+<section id="make" hidden><h1>Make your own</h1>
+<div id="mock"></div>
+<select id="type"><option value="phone">Phone case ₹499</option><option value="laptop">Laptop skin ₹499</option><option value="sticker">Sticker ₹19</option></select>
+<input id="model" placeholder="Phone or laptop model">
+<input id="text" placeholder="Your text (optional)" maxlength="24">
+<input id="photo" type="file" accept="image/*">
+<button class="go" id="addCustom">Add to cart</button>
+</section>
+
+<section id="cart" hidden><h1>Your cart</h1><div id="items"></div>
+<h3 id="total"></h3>
+<input id="name" placeholder="Your name">
+<input id="addr" placeholder="Delivery address with PIN code">
+<a class="btn" id="order" target="_blank" rel="noopener">Order on WhatsApp</a>
+<small id="note"></small>
+</section>
+</main>
+<nav><button data-v="shop" class="on">Shop</button><button data-v="make">Customize</button><button data-v="cart">Cart (<span id="n">0</span>)</button></nav>
+<script>
+// EDIT THESE: your WhatsApp number (91 + 10 digits) and your designs
+const PHONE = "";
+const DESIGNS = [
+ {name:"Cyber Matte",type:"Phone case",price:549,bg:"linear-gradient(135deg,#7c3aed,#c026d3)"},
+ {name:"Emerald Carbon",type:"Phone case",price:549,bg:"linear-gradient(135deg,#10b981,#0f766e)"},
+ {name:"Electric Grid",type:"Laptop skin",price:799,bg:"linear-gradient(135deg,#0ea5e9,#4f46e5)"},
+ {name:"Sunset sticker",type:"Sticker",price:19,bg:"linear-gradient(135deg,#f59e0b,#f43f5e)"}
+];
+const $ = id => document.getElementById(id);
+let cart = [];
+DESIGNS.forEach(d => {
+  const c = document.createElement("div"); c.className = "card";
+  c.innerHTML = `<div class="art"></div><b>${d.name}</b><br><small>${d.type} · ₹${d.price}</small><button class="go">Add</button>`;
+  c.querySelector(".art").style.background = d.image ? `url("${d.image}") center/cover` : d.bg;
+  c.querySelector("button").onclick = e => {
+    const model = d.type === "Sticker" ? "" : " (tell us your model)";
+    cart.push({label:`${d.name} ${d.type}${model}`,price:d.price}); draw();
+    e.target.textContent = "Added ✓";
+  };
+  $("list").append(c);
+});
+function total(){
+  // custom cases and skins: 1 = 499, 2 = 799, 3 = 999
+  let sum = 0;
+  for (const k of ["phone","laptop"]) {
+    const n = cart.filter(i => i.bundle === k).length;
+    sum += Math.floor(n/3)*999 + [0,499,799][n%3];
+  }
+  return sum + cart.filter(i => !i.bundle).reduce((s,i) => s+i.price, 0);
+}
+function draw(){
+  $("n").textContent = cart.length;
+  $("items").textContent = cart.length ? "" : "Your cart is empty.";
+  cart.forEach((i,x) => {
+    const r = document.createElement("div"); r.className = "card";
+    r.textContent = `${i.label} · ₹${i.price} `;
+    const b = document.createElement("button"); b.textContent = "Remove";
+    b.onclick = () => { cart.splice(x,1); draw(); };
+    r.append(b); $("items").append(r);
+  });
+  $("total").textContent = `Total: ₹${total()}`;
+  link();
+}
+function link(){
+  const msg = `DRIPCASE order\n${cart.map(i => "- "+i.label).join("\n")}\nTotal: ₹${total()}\nName: ${$("name").value}\nAddress: ${$("addr").value}`;
+  $("order").href = `https://wa.me/${PHONE}?text=${encodeURIComponent(msg)}`;
+}
+$("order").onclick = e => {
+  const bad = !cart.length ? "Add an item first." : !$("name").value.trim() || !$("addr").value.trim() ? "Enter your name and address." : "";
+  $("note").textContent = bad || "Send the message in WhatsApp. Attach your photo there if you used one.";
+  if (bad) e.preventDefault();
+};
+$("name").oninput = $("addr").oninput = link;
+$("type").onchange = () => $("mock").className = $("type").value;
+$("text").oninput = () => $("mock").textContent = $("text").value;
+let file = "";
+$("photo").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  file = f.name;
+  const r = new FileReader();
+  r.onload = () => $("mock").style.backgroundImage = `url(${r.result})`;
+  r.readAsDataURL(f);
+};
+$("addCustom").onclick = () => {
+  const t = $("type").value, names = {phone:"Custom phone case",laptop:"Custom laptop skin",sticker:"Custom sticker"};
+  const extra = [$("model").value, $("text").value && `text: ${$("text").value}`, file && `photo: ${file}`].filter(Boolean).join(", ");
+  cart.push({label:names[t]+(extra ? ` (${extra})` : ""), price:t === "sticker" ? 19 : 499, bundle:t === "sticker" ? null : t});
+  draw();
+  document.querySelector('[data-v=cart]').click();
+};
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["shop","make","cart"].forEach(v => $(v).hidden = v !== b.dataset.v);
+});
+draw();
+</script>
+</body>
+</html>
